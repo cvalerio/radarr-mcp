@@ -42,10 +42,23 @@ jobs:
           -p:PublishRelease=true
           -o ./publish
 
+      - name: Publish CLI
+        run: >
+          dotnet publish src/RadarrCli/RadarrCli.csproj
+          -c Release
+          -r ${{ matrix.rid }}
+          -p:PublishRelease=true
+          -o ./publish-cli
+
       - name: Zip (Windows)
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: Compress-Archive -Path ./publish/* -DestinationPath RadarrMcp-${{ matrix.rid }}.zip
+
+      - name: Zip CLI (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: Compress-Archive -Path ./publish-cli/* -DestinationPath radarr-cli-${{ matrix.rid }}.zip
 
       - name: Build Windows installer
         if: matrix.os == 'windows-latest'
@@ -55,11 +68,16 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
             /DAppVersion="$version" `
             /DSourceDir="${{ github.workspace }}\publish" `
+            /DCliSourceDir="${{ github.workspace }}\publish-cli" `
             installer\windows.iss
 
       - name: Zip (Unix)
         if: matrix.os != 'windows-latest'
         run: zip -j RadarrMcp-${{ matrix.rid }}.zip ./publish/*
+
+      - name: Zip CLI (Unix)
+        if: matrix.os != 'windows-latest'
+        run: zip -j radarr-cli-${{ matrix.rid }}.zip ./publish-cli/*
 
       - name: Build Debian package
         if: startsWith(matrix.rid, 'linux-')
@@ -69,6 +87,8 @@ jobs:
           mkdir -p deb-pkg/DEBIAN deb-pkg/usr/local/bin
           cp ./publish/RadarrMcp deb-pkg/usr/local/bin/
           chmod +x deb-pkg/usr/local/bin/RadarrMcp
+          cp ./publish-cli/radarr-cli deb-pkg/usr/local/bin/
+          chmod +x deb-pkg/usr/local/bin/radarr-cli
           sed "s/VERSION/$version/; s/ARCH/${{ matrix.deb_arch }}/" installer/debian/control > deb-pkg/DEBIAN/control
           cp installer/debian/postinst deb-pkg/DEBIAN/postinst
           chmod 755 deb-pkg/DEBIAN/postinst
@@ -82,6 +102,8 @@ jobs:
           mkdir -p payload/usr/local/bin
           cp ./publish/RadarrMcp payload/usr/local/bin/
           chmod +x payload/usr/local/bin/RadarrMcp
+          cp ./publish-cli/radarr-cli payload/usr/local/bin/
+          chmod +x payload/usr/local/bin/radarr-cli
           pkgbuild \
             --root payload \
             --identifier com.github.cvalerio.radarrmcp \
@@ -95,6 +117,13 @@ jobs:
         with:
           name: RadarrMcp-${{ matrix.rid }}
           path: RadarrMcp-${{ matrix.rid }}.zip
+          if-no-files-found: error
+
+      - name: Upload CLI zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: radarr-cli-${{ matrix.rid }}
+          path: radarr-cli-${{ matrix.rid }}.zip
           if-no-files-found: error
 
       - name: Upload Windows installer artifact

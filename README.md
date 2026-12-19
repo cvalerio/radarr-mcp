@@ -4,6 +4,8 @@ A production-grade [Model Context Protocol (MCP)](https://modelcontextprotocol.i
 
 Expose your Radarr instance as MCP tools so Claude (or any MCP client) can search, add, monitor, and manage movies via natural language.
 
+The same operations are also available from a terminal with **`radarr-cli`** (see [Command-line tool](#command-line-tool-radarr-cli)), and a ready-made Claude skill that drives the CLI lives in [`skills/radarr-cli`](skills/radarr-cli/SKILL.md).
+
 ---
 
 ## Prerequisites
@@ -20,17 +22,22 @@ Expose your Radarr instance as MCP tools so Claude (or any MCP client) can searc
 # Debug build
 dotnet build
 
-# Self-contained single binary for Linux x64
-dotnet publish -c Release -r linux-x64 --self-contained
+# Self-contained single binary of the MCP server (linux-x64 / win-x64 / osx-arm64 / linux-arm64)
+dotnet publish src/RadarrMcp -c Release -r linux-x64 --self-contained
 
-# Self-contained single binary for Windows x64
-dotnet publish -c Release -r win-x64 --self-contained
-
-# Self-contained single binary for macOS arm64 (Apple Silicon)
-dotnet publish -c Release -r osx-arm64 --self-contained
+# Self-contained single binary of the CLI
+dotnet publish src/RadarrCli -c Release -r linux-x64 --self-contained
 ```
 
-Output lands in `bin/Release/net10.0/<rid>/publish/`.
+Output lands in `src/<project>/bin/Release/net10.0/<rid>/publish/`.
+
+| Project | Output | What it is |
+|---|---|---|
+| `src/RadarrMcp.Core` | library | Radarr client, models and the tool implementations shared by both executables |
+| `src/RadarrMcp` | `RadarrMcp` | MCP server (stdio) |
+| `src/RadarrCli` | `radarr-cli` | Command-line tool |
+
+Release builds (`v*` tags) publish zips for both binaries; the Windows installer, `.deb` and `.pkg` install both.
 
 ---
 
@@ -119,6 +126,74 @@ services:
 Build the publish artifact first:
 ```bash
 dotnet publish -c Release -r linux-x64 --self-contained -o publish/linux-x64
+```
+
+---
+
+## Command-line tool (`radarr-cli`)
+
+`radarr-cli` runs exactly the same code as the MCP tools and prints the same JSON, so it works in scripts, cron jobs and for AI agents that prefer a shell over MCP.
+
+### Configure
+
+```bash
+radarr-cli config set --url http://radarr:7878 --api-key your-api-key-here
+radarr-cli config show     # effective settings, API key masked
+radarr-cli status          # connectivity check
+```
+
+Settings are resolved in this order (highest first):
+
+1. Global options `--url`, `--api-key`, `--timeout-ms` (accepted by every command)
+2. Environment variables `RADARR__URL`, `RADARR__APIKEY`, `RADARR__TIMEOUTMS`, `RADARR__MOVETIMEOUTMS` (same as the MCP server)
+3. The config file: `%APPDATA%\radarr-cli\config.json` on Windows, `~/.config/radarr-cli/config.json` on Linux/macOS, or the path in `RADARR_CLI_CONFIG` (`radarr-cli config path` prints it)
+
+### Output and exit codes
+
+- **stdout** is always a single JSON document (compact; add `--pretty` to indent). **stderr** gets logs (`--verbose` for debug) and progress.
+- Exit `0` = success, `1` = the operation failed (stdout holds `{"Error": "...", "Tool": "..."}`) or the configuration is invalid, `2` = invalid command-line usage, `130` = cancelled (Ctrl+C).
+- Batch commands exit `0` even when some items failed; check each item's `error`/`success`.
+- Options that take JSON (`--json`, `--args`) accept inline JSON, `@path/to/file.json`, or `-` for stdin.
+
+### Commands
+
+| Command | MCP tool | Example |
+|---|---|---|
+| `status` | `radarr_get_system_status` | `radarr-cli status` |
+| `search <query> [-l N]` | `radarr_search_movie` | `radarr-cli search "Interstellar" -l 3` |
+| `search-many <query>... [-l N]` / `--json` | `radarr_multi_search_movie` | `radarr-cli search-many Heat Ronin Collateral` |
+| `library [-f all\|missing\|downloaded\|monitored\|unmonitored] [-s text]` | `radarr_get_library` | `radarr-cli library -f missing -s dark` |
+| `movie <radarrId>` | `radarr_get_movie_details` | `radarr-cli movie 42` |
+| `movies <radarrId>...` | `radarr_multi_get_details` | `radarr-cli movies 407 1513 464` |
+| `add <tmdbId>... [--quality-profile-id N] [--root-folder PATH] [--monitored true\|false] [--search true\|false]` / `--json` | `radarr_add_movie` | `radarr-cli add 693134 872585 --search false` |
+| `update <radarrId> [--monitored true\|false] [--quality-profile-id N]` | `radarr_update_movie` | `radarr-cli update 42 --monitored false` |
+| `update-many --json <json>` | `radarr_update_movies` | `radarr-cli update-many --json @updates.json` |
+| `delete <radarrId> [--delete-files] [--add-exclusion]` | `radarr_delete_movie` | `radarr-cli delete 42` |
+| `queue [--no-movie]` | `radarr_get_queue` | `radarr-cli queue` |
+| `root-folders` | `radarr_get_root_folders` | `radarr-cli root-folders` |
+| `unmapped <rootFolderId>` | `radarr_get_unmapped_folders` | `radarr-cli unmapped 1` |
+| `import --json <json>` | `radarr_import_movies` | `radarr-cli import --json @imports.json` |
+| `move <radarrId>... --to PATH [--dry-run] [--no-move-files] [--wait] [--wait-timeout S]` | `radarr_move_movies` | `radarr-cli move 12 13 --to /movies/T --dry-run` |
+| `command <name> [--args <json>]` | `radarr_command` | `radarr-cli command MoviesSearch --args '{"movieIds":[42]}'` |
+| `command-status <commandId>` | `radarr_get_command` | `radarr-cli command-status 1234` |
+| `cutoff-unmet` | `radarr_get_cutoff_unmet` | `radarr-cli cutoff-unmet` |
+| `config show \| set \| path` | — | `radarr-cli config show` |
+
+`radarr-cli --help` and `radarr-cli <command> --help` describe every option. The parameter semantics (limits, defaults, safety notes) are the same as the MCP tools documented below.
+
+> **Git Bash on Windows:** MSYS rewrites Unix-looking arguments such as `--to /movies/T` into Windows paths. Prefix the command with `MSYS_NO_PATHCONV=1`, or use PowerShell/cmd.
+
+### Claude skill
+
+[`skills/radarr-cli/SKILL.md`](skills/radarr-cli/SKILL.md) teaches Claude to manage your library through the CLI (workflows for adding, importing and moving movies, plus confirmation rules for destructive commands). Install it for Claude Code by copying the folder:
+
+```bash
+# Linux/macOS
+cp -r skills/radarr-cli ~/.claude/skills/
+```
+
+```powershell
+Copy-Item -Recurse skills\radarr-cli "$env:USERPROFILE\.claude\skills\"
 ```
 
 ---
@@ -394,5 +469,6 @@ No parameters.
 
 - **Transport:** stdio — compatible with Claude Desktop, Claude Code, and any MCP-capable client
 - **Resilience:** Polly standard pipeline — 2 retries with exponential backoff, per-attempt timeout
-- **Logging:** all logs go to **stderr** (stdout is reserved for the MCP protocol)
+- **Logging:** all logs go to **stderr** (stdout is reserved for the MCP protocol, and for the JSON result in `radarr-cli`)
+- **Shared core:** the MCP server and `radarr-cli` are thin hosts over `RadarrMcp.Core`, so a tool behaves identically in both
 - **Startup check:** on start, the server calls Radarr's `/api/v3/system/status`; failure is logged as a warning but does not abort startup

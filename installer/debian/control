@@ -2,10 +2,11 @@ Package: radarrmcp
 Version: VERSION
 Architecture: ARCH
 Maintainer: cvalerio
-Description: Radarr MCP Server
+Description: Radarr MCP Server and CLI
  An MCP (Model Context Protocol) server for Radarr v3 that exposes
  movie management functionality as MCP tools for Claude and other
- MCP clients.
+ MCP clients, plus the radarr-cli command-line tool for the same
+ Radarr operations from a terminal.
 Homepage: https://github.com/cvalerio/radarr-mcp
 Section: utils
 Priority: optional

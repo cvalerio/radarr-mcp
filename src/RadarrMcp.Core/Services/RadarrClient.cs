@@ -323,7 +323,7 @@ public sealed class RadarrClient : IRadarrClient
     private string FormatHttpError(HttpStatusCode statusCode, string body, string path) =>
         statusCode switch
         {
-            HttpStatusCode.Unauthorized => "Authentication failed. Check RADARR_API_KEY.",
+            HttpStatusCode.Unauthorized => "Authentication failed. Check the Radarr API key (RADARR__APIKEY).",
             HttpStatusCode.NotFound => "Movie/resource not found in Radarr.",
             HttpStatusCode.Conflict => "Movie already exists in library.",
             HttpStatusCode.UnprocessableEntity => $"Invalid request: {body}",

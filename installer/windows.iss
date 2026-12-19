@@ -1,5 +1,6 @@
 #define AppName "RadarrMcp"
 #define AppExe "RadarrMcp.exe"
+#define CliExe "radarr-cli.exe"
 #define AppURL "https://github.com/cvalerio/radarr-mcp"
 
 [Setup]
@@ -25,6 +26,9 @@ UninstallDisplayIcon={app}\{#AppExe}
 ; Main binary
 Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
+; Command-line tool, installed next to the MCP server binary
+Source: "{#CliSourceDir}\{#CliExe}"; DestDir: "{app}"; Flags: ignoreversion
+
 ; Config file — only placed on first install, never overwritten on upgrade
 Source: "{#SourceDir}\appsettings.json"; DestDir: "{app}"; Flags: ignoreversion onlyifdoesntexist
 
@@ -34,7 +38,7 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; \
   ValueData: "{olddata};{app}"; Check: PathEntryMissing('{app}')
 
 [Messages]
-FinishedLabel=Setup has installed [name] and added it to your PATH.%n%nOpen a new terminal and configure your Radarr connection in:%n%n    {app}\appsettings.json%n%nor via environment variables RADARR__URL and RADARR__API_KEY.
+FinishedLabel=Setup has installed [name] and radarr-cli and added them to your PATH.%n%nOpen a new terminal and configure your Radarr connection in:%n%n    {app}\appsettings.json%n%nor via environment variables RADARR__URL and RADARR__APIKEY.%n%nYou can also configure radarr-cli with: radarr-cli config set --url http://your-radarr:7878 --api-key your-api-key
 
 [Code]
 
