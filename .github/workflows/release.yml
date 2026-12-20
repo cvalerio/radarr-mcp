@@ -31,13 +31,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Not VERSION: MSBuild reads env vars as properties and would override $(Version)
       - name: Compute version
         shell: bash
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+            echo "PKG_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
-            echo "VERSION=0.0.0~dev${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+            echo "PKG_VERSION=0.0.0~dev${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
           fi
 
       - name: Setup .NET
@@ -76,7 +77,7 @@ jobs:
         shell: pwsh
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-            /DAppVersion="$env:VERSION" `
+            /DAppVersion="$env:PKG_VERSION" `
             /DSourceDir="${{ github.workspace }}\publish" `
             /DCliSourceDir="${{ github.workspace }}\publish-cli" `
             installer\windows.iss
@@ -97,7 +98,7 @@ jobs:
             root="deb-$1"
             mkdir -p "$root/DEBIAN" "$root/usr/local/bin"
             install -m 755 "$2" "$root/usr/local/bin/"
-            sed "s/VERSION/$VERSION/; s/ARCH/${{ matrix.deb_arch }}/" "installer/debian/$1/control" > "$root/DEBIAN/control"
+            sed "s/VERSION/$PKG_VERSION/; s/ARCH/${{ matrix.deb_arch }}/" "installer/debian/$1/control" > "$root/DEBIAN/control"
             install -m 755 "installer/debian/$1/postinst" "$root/DEBIAN/postinst"
             dpkg-deb --root-owner-group --build "$root" "$3"
           }
@@ -113,12 +114,12 @@ jobs:
           install -m 755 ./publish/RadarrMcp payload-mcp/usr/local/bin/
           install -m 755 ./publish-cli/radarr-cli payload-cli/usr/local/bin/
           pkgbuild --root payload-mcp --identifier com.github.cvalerio.radarrmcp \
-            --version "$VERSION" --scripts installer/macos/scripts-mcp \
+            --version "$PKG_VERSION" --scripts installer/macos/scripts-mcp \
             --install-location / pkgs/radarrmcp.pkg
           pkgbuild --root payload-cli --identifier com.github.cvalerio.radarrcli \
-            --version "$VERSION" --scripts installer/macos/scripts-cli \
+            --version "$PKG_VERSION" --scripts installer/macos/scripts-cli \
             --install-location / pkgs/radarrcli.pkg
-          sed "s/VERSION/$VERSION/g" installer/macos/distribution.xml > pkgs/distribution.xml
+          sed "s/VERSION/$PKG_VERSION/g" installer/macos/distribution.xml > pkgs/distribution.xml
           productbuild --distribution pkgs/distribution.xml --package-path pkgs \
             RadarrMcp-${{ matrix.rid }}.pkg
 
