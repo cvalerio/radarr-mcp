@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+  # Manual run: builds every installer as a workflow artifact, creates no release
+  workflow_dispatch:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -28,6 +30,15 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Compute version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=0.0.0~dev${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          fi
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -64,9 +75,8 @@ jobs:
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-            /DAppVersion="$version" `
+            /DAppVersion="$env:VERSION" `
             /DSourceDir="${{ github.workspace }}\publish" `
             /DCliSourceDir="${{ github.workspace }}\publish-cli" `
             installer\windows.iss
@@ -79,37 +89,37 @@ jobs:
         if: matrix.os != 'windows-latest'
         run: zip -j radarr-cli-${{ matrix.rid }}.zip ./publish-cli/*
 
-      - name: Build Debian package
+      - name: Build Debian packages
         if: startsWith(matrix.rid, 'linux-')
         run: |
-          version="${{ github.ref_name }}"
-          version="${version#v}"
-          mkdir -p deb-pkg/DEBIAN deb-pkg/usr/local/bin
-          cp ./publish/RadarrMcp deb-pkg/usr/local/bin/
-          chmod +x deb-pkg/usr/local/bin/RadarrMcp
-          cp ./publish-cli/radarr-cli deb-pkg/usr/local/bin/
-          chmod +x deb-pkg/usr/local/bin/radarr-cli
-          sed "s/VERSION/$version/; s/ARCH/${{ matrix.deb_arch }}/" installer/debian/control > deb-pkg/DEBIAN/control
-          cp installer/debian/postinst deb-pkg/DEBIAN/postinst
-          chmod 755 deb-pkg/DEBIAN/postinst
-          dpkg-deb --build deb-pkg RadarrMcp-${{ matrix.rid }}.deb
+          # Two packages, so either binary can be installed on its own
+          build_deb() { # <package dir under installer/debian> <binary path> <output .deb>
+            root="deb-$1"
+            mkdir -p "$root/DEBIAN" "$root/usr/local/bin"
+            install -m 755 "$2" "$root/usr/local/bin/"
+            sed "s/VERSION/$VERSION/; s/ARCH/${{ matrix.deb_arch }}/" "installer/debian/$1/control" > "$root/DEBIAN/control"
+            install -m 755 "installer/debian/$1/postinst" "$root/DEBIAN/postinst"
+            dpkg-deb --root-owner-group --build "$root" "$3"
+          }
+          build_deb radarrmcp  ./publish/RadarrMcp       RadarrMcp-${{ matrix.rid }}.deb
+          build_deb radarr-cli ./publish-cli/radarr-cli  radarr-cli-${{ matrix.rid }}.deb
 
       - name: Build macOS installer
         if: matrix.os == 'macos-latest'
         run: |
-          version="${{ github.ref_name }}"
-          version="${version#v}"
-          mkdir -p payload/usr/local/bin
-          cp ./publish/RadarrMcp payload/usr/local/bin/
-          chmod +x payload/usr/local/bin/RadarrMcp
-          cp ./publish-cli/radarr-cli payload/usr/local/bin/
-          chmod +x payload/usr/local/bin/radarr-cli
-          pkgbuild \
-            --root payload \
-            --identifier com.github.cvalerio.radarrmcp \
-            --version "$version" \
-            --scripts installer/macos/scripts \
-            --install-location / \
+          # One component package per binary; productbuild combines them into a
+          # single installer whose Customize page lets the user pick either or both
+          mkdir -p payload-mcp/usr/local/bin payload-cli/usr/local/bin pkgs
+          install -m 755 ./publish/RadarrMcp payload-mcp/usr/local/bin/
+          install -m 755 ./publish-cli/radarr-cli payload-cli/usr/local/bin/
+          pkgbuild --root payload-mcp --identifier com.github.cvalerio.radarrmcp \
+            --version "$VERSION" --scripts installer/macos/scripts-mcp \
+            --install-location / pkgs/radarrmcp.pkg
+          pkgbuild --root payload-cli --identifier com.github.cvalerio.radarrcli \
+            --version "$VERSION" --scripts installer/macos/scripts-cli \
+            --install-location / pkgs/radarrcli.pkg
+          sed "s/VERSION/$VERSION/g" installer/macos/distribution.xml > pkgs/distribution.xml
+          productbuild --distribution pkgs/distribution.xml --package-path pkgs \
             RadarrMcp-${{ matrix.rid }}.pkg
 
       - name: Upload zip artifact
@@ -134,12 +144,14 @@ jobs:
           path: installer/installer-out/RadarrMcp-win-x64-setup.exe
           if-no-files-found: error
 
-      - name: Upload Debian package artifact
+      - name: Upload Debian package artifacts
         if: startsWith(matrix.rid, 'linux-')
         uses: actions/upload-artifact@v4
         with:
-          name: RadarrMcp-${{ matrix.rid }}-deb
-          path: RadarrMcp-${{ matrix.rid }}.deb
+          name: deb-${{ matrix.rid }}
+          path: |
+            RadarrMcp-${{ matrix.rid }}.deb
+            radarr-cli-${{ matrix.rid }}.deb
           if-no-files-found: error
 
       - name: Upload macOS installer artifact
@@ -153,6 +165,7 @@ jobs:
   release:
     name: Create Release
     needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write

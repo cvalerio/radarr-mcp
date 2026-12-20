@@ -1,0 +1,12 @@
+Package: radarr-cli
+Version: VERSION
+Architecture: ARCH
+Maintainer: cvalerio
+Description: Command-line tool for Radarr
+ radarr-cli manages a Radarr v3 movie library from a terminal: search,
+ add, update, move, import and delete movies, check the download queue.
+ Every command prints one JSON document. The radarrmcp package provides
+ the same operations as an MCP server.
+Homepage: https://github.com/cvalerio/radarr-mcp
+Section: utils
+Priority: optional

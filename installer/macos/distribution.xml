@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>RadarrMcp</title>
+    <!-- customize="always" opens the component selection page on every install -->
+    <options customize="always" require-scripts="false" hostArchitectures="arm64"/>
+    <domains enable_localSystem="true"/>
+
+    <choices-outline>
+        <line choice="mcp"/>
+        <line choice="cli"/>
+    </choices-outline>
+
+    <choice id="mcp"
+            title="RadarrMcp (MCP server)"
+            description="MCP server for Claude and other MCP clients. Installs /usr/local/bin/RadarrMcp.">
+        <pkg-ref id="com.github.cvalerio.radarrmcp"/>
+    </choice>
+    <choice id="cli"
+            title="radarr-cli (command-line tool)"
+            description="Command-line tool for the same Radarr operations. Installs /usr/local/bin/radarr-cli.">
+        <pkg-ref id="com.github.cvalerio.radarrcli"/>
+    </choice>
+
+    <pkg-ref id="com.github.cvalerio.radarrmcp" version="VERSION" onConclusion="none">#radarrmcp.pkg</pkg-ref>
+    <pkg-ref id="com.github.cvalerio.radarrcli" version="VERSION" onConclusion="none">#radarrcli.pkg</pkg-ref>
+</installer-gui-script>

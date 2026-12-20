@@ -37,7 +37,15 @@ Output lands in `src/<project>/bin/Release/net10.0/<rid>/publish/`.
 | `src/RadarrMcp` | `RadarrMcp` | MCP server (stdio) |
 | `src/RadarrCli` | `radarr-cli` | Command-line tool |
 
-Release builds (`v*` tags) publish zips for both binaries; the Windows installer, `.deb` and `.pkg` install both.
+Release builds (`v*` tags) publish, for each platform, a zip per binary plus installers that let you choose the MCP server, the CLI, or both:
+
+| Platform | Installer | How to choose |
+|---|---|---|
+| Windows | `RadarrMcp-win-x64-setup.exe` | "Select Components" page: *MCP server and command-line tool*, *MCP server only*, *Command-line tool only*, or custom. Re-running setup with a component unticked removes it. |
+| macOS | `RadarrMcp-osx-arm64.pkg` | "Customize" page: tick *RadarrMcp* and/or *radarr-cli*. |
+| Linux | `RadarrMcp-<rid>.deb`, `radarr-cli-<rid>.deb` | Two packages (`radarrmcp`, `radarr-cli`); install one or both, e.g. `sudo apt install ./RadarrMcp-linux-x64.deb ./radarr-cli-linux-x64.deb`. |
+
+The release workflow can also be run by hand (Actions → Release → Run workflow): it builds every zip and installer as a workflow artifact without creating a release.
 
 ---
 
