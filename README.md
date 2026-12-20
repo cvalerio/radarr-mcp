@@ -4,7 +4,7 @@ A production-grade [Model Context Protocol (MCP)](https://modelcontextprotocol.i
 
 Expose your Radarr instance as MCP tools so Claude (or any MCP client) can search, add, monitor, and manage movies via natural language.
 
-The same operations are also available from a terminal with **`radarr-cli`** (see [Command-line tool](#command-line-tool-radarr-cli)), and a ready-made Claude skill that drives the CLI lives in [`skills/radarr-cli`](skills/radarr-cli/SKILL.md).
+The same operations are also available from a terminal with **`radarr-cli`** (see [Command-line tool](#command-line-tool-radarr-cli)), and a ready-made agent skill that drives the CLI lives in [`skills/radarr-cli`](skills/radarr-cli/SKILL.md) (install it for Claude Code, Cursor, Codex, Copilot, Gemini CLI or OpenCode with `radarr-cli skill install`, see [Agent skill](#agent-skill)).
 
 ---
 
@@ -186,23 +186,34 @@ Settings are resolved in this order (highest first):
 | `command-status <commandId>` | `radarr_get_command` | `radarr-cli command-status 1234` |
 | `cutoff-unmet` | `radarr_get_cutoff_unmet` | `radarr-cli cutoff-unmet` |
 | `config show \| set \| path` | — | `radarr-cli config show` |
+| `skill install \| uninstall [-t ids] [--all]`, `skill list`, `skill show` | — | `radarr-cli skill install -t claude,cursor` |
 
 `radarr-cli --help` and `radarr-cli <command> --help` describe every option. The parameter semantics (limits, defaults, safety notes) are the same as the MCP tools documented below.
 
 > **Git Bash on Windows:** MSYS rewrites Unix-looking arguments such as `--to /movies/T` into Windows paths. Prefix the command with `MSYS_NO_PATHCONV=1`, or use PowerShell/cmd.
 
-### Claude skill
+### Agent skill
 
-[`skills/radarr-cli/SKILL.md`](skills/radarr-cli/SKILL.md) teaches Claude to manage your library through the CLI (workflows for adding, importing and moving movies, plus confirmation rules for destructive commands). Install it for Claude Code by copying the folder:
+[`skills/radarr-cli/SKILL.md`](skills/radarr-cli/SKILL.md) teaches an AI coding agent to manage your library through the CLI (workflows for adding, importing and moving movies, plus confirmation rules for destructive commands). The skill is embedded in the `radarr-cli` binary, so whichever way you installed the CLI you can install the matching skill with:
 
 ```bash
-# Linux/macOS
-cp -r skills/radarr-cli ~/.claude/skills/
+radarr-cli skill install
 ```
 
-```powershell
-Copy-Item -Recurse skills\radarr-cli "$env:USERPROFILE\.claude\skills\"
-```
+In a terminal it asks which tools to install it for (numbers separated by commas, `a` for all; pressing Enter picks the tools found on this machine). In scripts, or when an agent runs it, pass the choice instead: `--target claude,cursor` or `--all`. Without either, and with no terminal to ask in, it exits with code 2.
+
+| `--target` | Tool | Skill is written to |
+|---|---|---|
+| `claude` | Claude Code | `~/.claude/skills/radarr-cli/SKILL.md` |
+| `cursor` | Cursor | `~/.cursor/skills/radarr-cli/SKILL.md` |
+| `codex` | Codex CLI (also read by Gemini CLI, GitHub Copilot and OpenCode) | `~/.agents/skills/radarr-cli/SKILL.md` |
+| `copilot` | GitHub Copilot | `~/.copilot/skills/radarr-cli/SKILL.md` |
+| `gemini` | Gemini CLI | `~/.gemini/skills/radarr-cli/SKILL.md` |
+| `opencode` | OpenCode | `~/.config/opencode/skills/radarr-cli/SKILL.md` (`$XDG_CONFIG_HOME` if set) |
+
+`~` is your user profile folder (`%USERPROFILE%` on Windows); set `RADARR_CLI_HOME` to use another base folder. Some tools read more than one of these folders, so installing for several of them can make the skill appear twice in one tool; pick the ones you use.
+
+Other commands: `radarr-cli skill list` (per tool: folder, whether the tool is detected, whether the skill is installed and up to date), `radarr-cli skill uninstall` (same choices as install), `radarr-cli skill show` (prints the embedded SKILL.md). After upgrading `radarr-cli`, run `skill install` again to refresh the skill.
 
 ---
 

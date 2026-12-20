@@ -57,6 +57,7 @@ Configuration precedence: `--url/--api-key/--timeout-ms` flags > env vars `RADAR
 | `command-status <commandId>` | Status of a command started by `command` or `move` |
 | `cutoff-unmet` | Monitored movies whose file is below the quality-profile cutoff |
 | `config show \| set \| path` | Inspect / write the CLI configuration |
+| `skill list \| install \| uninstall \| show` | Manage this skill's own installation for Claude Code, Cursor, Codex, Copilot, Gemini CLI, OpenCode. When you run it, always pass `--target <ids>` or `--all` (without them it would prompt, and exits 2 when there is no terminal) |
 
 Options that take JSON (`--json`, `--args`) accept inline JSON, `@path/to/file.json`, or `-` to read stdin. On
 Windows PowerShell inline JSON quoting is fragile: prefer writing the JSON to a temp file and passing `@file`.

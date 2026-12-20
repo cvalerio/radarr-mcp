@@ -72,4 +72,5 @@ Paths below are relative to `src/RadarrMcp.Core` unless they say otherwise.
 - `radarr_move_movies` with `waitForCompletion` polls via `Task.Delay(..., TimeProvider)`; `TimeProvider.System` is registered in `Program.cs` and tests inject `ManualTimeProvider` (fake clock, no real sleeps).
 - `radarr_move_movies` uses a third named client, `"RadarrMove"` (no Polly retries — re-sending a move isn't safe; timeout `RADARR__MOVETIMEOUTMS`, default 120s).
 - Core has `InternalsVisibleTo` for `RadarrMcp`, `radarr-cli` and both test assemblies (`ToolHelpers` is internal).
+- `skills/radarr-cli/SKILL.md` is embedded in `radarr-cli` (`radarr-cli skill install` writes it for Claude Code, Cursor, Codex, Copilot, Gemini CLI, OpenCode; target list in `src/RadarrCli/SkillInstaller.cs`). Editing the skill needs no code change; a test checks the embedded copy matches the file.
 - Target framework is `net10.0`; both executables (`RadarrMcp`, `radarr-cli`) publish as `PublishSingleFile` + `SelfContained` with `DebugType=none` (no `.pdb` in release output).

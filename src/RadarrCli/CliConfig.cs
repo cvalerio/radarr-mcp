@@ -13,7 +13,7 @@ internal static class CliConfig
     /// <summary>Environment variable that overrides the config file location.</summary>
     internal const string ConfigPathVariable = "RADARR_CLI_CONFIG";
 
-    /// <summary>Snapshot of the process environment (only keys that matter: RADARR__* and RADARR_CLI_CONFIG).</summary>
+    /// <summary>Snapshot of the process environment (only keys that matter: RADARR__*, RADARR_CLI_CONFIG, RADARR_CLI_HOME, XDG_CONFIG_HOME).</summary>
     internal static Dictionary<string, string?> ReadProcessEnvironment()
     {
         var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
@@ -21,7 +21,9 @@ internal static class CliConfig
         {
             var key = (string)e.Key;
             if (key.StartsWith("RADARR__", StringComparison.OrdinalIgnoreCase)
-                || key.Equals(ConfigPathVariable, StringComparison.OrdinalIgnoreCase))
+                || key.Equals(ConfigPathVariable, StringComparison.OrdinalIgnoreCase)
+                || key.Equals(SkillInstaller.HomeVariable, StringComparison.OrdinalIgnoreCase)
+                || key.Equals("XDG_CONFIG_HOME", StringComparison.OrdinalIgnoreCase))
                 result[key] = e.Value as string;
         }
         return result;

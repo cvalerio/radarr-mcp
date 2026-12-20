@@ -3,6 +3,9 @@ namespace RadarrCli;
 /// <summary>Raised for CLI-side input problems; reported as an error envelope with exit code 1.</summary>
 internal sealed class CliInputException(string message) : Exception(message);
 
+/// <summary>Raised for usage problems found while running a command; message on stderr, exit code 2.</summary>
+internal sealed class CliUsageException(string message) : Exception(message);
+
 /// <summary>Resolves JSON option values: inline JSON, <c>@path</c> (file) or <c>-</c> (stdin).</summary>
 internal static class JsonInput
 {

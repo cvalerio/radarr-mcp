@@ -134,7 +134,9 @@ begin
 
   if WizardIsComponentSelected('cli') then
     Msg := Msg + #13#10#13#10 + 'Configure radarr-cli with:' + #13#10#13#10 +
-      '    radarr-cli config set --url http://your-radarr:7878 --api-key your-api-key';
+      '    radarr-cli config set --url http://your-radarr:7878 --api-key your-api-key' + #13#10#13#10 +
+      'To let Claude Code, Cursor or another AI agent use it, run:' + #13#10#13#10 +
+      '    radarr-cli skill install';
 
   WizardForm.FinishedLabel.Caption := Msg;
 end;

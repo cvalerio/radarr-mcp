@@ -10,22 +10,32 @@ namespace RadarrCli.Tests;
 internal sealed class CliHarness : IDisposable
 {
     public IRadarrClient Radarr { get; } = Substitute.For<IRadarrClient>();
-    public string ConfigFile { get; } = Path.Combine(Path.GetTempPath(), "radarr-cli-tests", Guid.NewGuid().ToString("N"), "config.json");
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "radarr-cli-tests", Guid.NewGuid().ToString("N"));
+
+    public string ConfigFile => Path.Combine(_root, "config.json");
+
+    /// <summary>Fake home directory used for skill installs (RADARR_CLI_HOME).</summary>
+    public string Home => Path.Combine(_root, "home");
 
     public record RunResult(int ExitCode, string Stdout, string Stderr);
 
     /// <summary>Runs with --url/--api-key supplied (use <paramref name="withConfig"/>=false to omit them).</summary>
-    public async Task<RunResult> RunAsync(string[] args, bool withConfig = true, string? stdin = null)
+    public async Task<RunResult> RunAsync(string[] args, bool withConfig = true, string? stdin = null, bool interactive = false)
     {
         var all = withConfig ? args.Concat(["--url", "http://radarr.test", "--api-key", "0123456789abcdef0123456789abcdef"]).ToArray() : args;
-        var env = new Dictionary<string, string?> { [CliConfig.ConfigPathVariable] = ConfigFile };
+        var env = new Dictionary<string, string?>
+        {
+            [CliConfig.ConfigPathVariable] = ConfigFile,
+            [SkillInstaller.HomeVariable] = Home
+        };
         var stdout = new StringWriter();
         var stderr = new StringWriter();
         var code = await CliApplication.RunAsync(
             all, stdout, stderr,
             services => services.AddSingleton(Radarr),
             stdin: new StringReader(stdin ?? ""),
-            environment: env);
+            environment: env,
+            interactive: interactive);
         return new RunResult(code, stdout.ToString(), stderr.ToString());
     }
 
@@ -43,7 +53,6 @@ internal sealed class CliHarness : IDisposable
 
     public void Dispose()
     {
-        var dir = Path.GetDirectoryName(ConfigFile)!;
-        if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
     }
 }

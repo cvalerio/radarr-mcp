@@ -28,6 +28,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The Claude/agent skill ships inside the binary for `radarr-cli skill install` -->
+    <EmbeddedResource Include="..\..\skills\radarr-cli\SKILL.md" LogicalName="radarr-cli.SKILL.md" Link="skill\SKILL.md" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RadarrCli.Tests" />
   </ItemGroup>
 

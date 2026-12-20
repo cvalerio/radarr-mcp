@@ -10,3 +10,8 @@ echo "  radarr-cli config set --url http://your-radarr:7878 --api-key your-api-k
 echo ""
 echo "or via the environment variables RADARR__URL and RADARR__APIKEY."
 echo ""
+echo "To let Claude Code, Cursor or another AI agent use it, install its skill"
+echo "(as your user, not root):"
+echo ""
+echo "  radarr-cli skill install"
+echo ""
